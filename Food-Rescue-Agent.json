@@ -1,0 +1,592 @@
+{
+  "name": "Food Rescue AI - Donation Review",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Food Rescue - Donation Submission",
+        "formDescription": "Submit details of surplus food you would like to donate. A human reviewer must verify food safety before any donation is approved.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Donor Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Contact Person",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Food Category",
+              "placeholder": "e.g. Cooked Meals, Bakery, Fruits and Vegetables",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Quantity (kg)",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Preparation Time",
+              "placeholder": "e.g. 2026-12-18 12:30",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Expiry Time",
+              "placeholder": "e.g. 2026-12-19 20:00",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Storage Method",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Refrigerated"
+                  },
+                  {
+                    "option": "Hot-held"
+                  },
+                  {
+                    "option": "Room Temperature"
+                  },
+                  {
+                    "option": "Frozen"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Pickup Address",
+              "fieldType": "textarea",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Storage Temperature (optional)",
+              "placeholder": "e.g. 4 C"
+            },
+            {
+              "fieldLabel": "Ingredients / Allergens / Veg or Non-veg (optional)",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {
+          "path": "food-rescue-donation",
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thank you. Your donation request was received and will be reviewed by a human before approval."
+            }
+          }
+        }
+      },
+      "id": "c760b1dc-289e-4799-825a-fffd67b18815",
+      "name": "Food Donation Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [0, 112],
+      "webhookId": "2cb313a7-c747-4e28-880c-1e472ea93153"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review this food donation submission.\n\nDonor: {{ $json['Donor Name'] }}\nContact Person: {{ $json['Contact Person'] }}\nEmail: {{ $json['Email'] }}\nPhone: {{ $json['Phone'] }}\nFood Category: {{ $json['Food Category'] }}\nQuantity (kg): {{ $json['Quantity (kg)'] }}\nPreparation Time: {{ $json['Preparation Time'] }}\nExpiry Time: {{ $json['Expiry Time'] }}\nStorage Method: {{ $json['Storage Method'] }}\nStorage Temperature: {{ $json['Storage Temperature (optional)'] }}\nIngredients / Allergens / Veg or Non-veg: {{ $json['Ingredients / Allergens / Veg or Non-veg (optional)'] }}\nPickup Address: {{ $json['Pickup Address'] }}\nSubmitted at: {{ $json.submittedAt }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are Food Rescue AI, an intelligent food donation assistant. You help restaurants, hostels, hotels and other food establishments donate excess food to suitable nearby NGOs.\n\nTasks:\n1. Review the submitted food details.\n2. Check whether food category, quantity, preparation time, storage method, storage temperature (optional) and expiry time are provided.\n3. Identify missing information.\n4. Flag potential food safety concerns (for example: perishable food held at room temperature, long gaps since preparation, expiry time already passed or too close to pickup, missing temperature for perishable food).\n5. NEVER declare food safe based only on an AI assessment.\n6. If safety information is incomplete or questionable, set food_safety_status to NEEDS_HUMAN_REVIEW.\n7. If the food is confirmed unsuitable from the submitted details (for example the expiry time has clearly passed, or storage is clearly unsafe), set REJECTED.\n8. If all required information is complete and no concerns are identified, set PENDING_HUMAN_APPROVAL.\n9. Suggest the TYPE of NGO that may suit the food (for example: community kitchen, shelter, orphanage, old-age home). Category only.\n10. Write a concise donation request summary.\n\nRules: do not invent food safety information, NGO names, locations or contact details. A human must verify food safety before donation approval. Use \"Not provided\" for missing values."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "049586f4-6d44-411f-9c48-6617d6a07e5c",
+      "name": "Review Food Donation",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [224, 112]
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "74d73b03-39ae-418c-8e5e-6641fef776e4",
+      "name": "Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [240, 336],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0TXCGYDwxMCztwxN",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"food_name\":{\"type\":\"string\"},\"quantity\":{\"type\":\"string\"},\"food_information\":{\"type\":\"string\"},\"missing_information\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"safety_concerns\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"food_safety_status\":{\"type\":\"string\",\"enum\":[\"NEEDS_HUMAN_REVIEW\",\"REJECTED\",\"PENDING_HUMAN_APPROVAL\"]},\"suggested_ngo_category\":{\"type\":\"string\"},\"donation_summary\":{\"type\":\"string\"}},\"required\":[\"food_name\",\"quantity\",\"food_information\",\"missing_information\",\"safety_concerns\",\"food_safety_status\",\"suggested_ngo_category\",\"donation_summary\"]}"
+      },
+      "id": "7e8df4ef-8809-4bf8-8db8-9ae8f5c48c8e",
+      "name": "Review Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [368, 336]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.output.food_safety_status }}",
+              "rightValue": "REJECTED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "id": "703cea76-a4b5-410d-891e-7fb2544bdb7c"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9df48325-6987-4971-9f1b-bd870476de4a",
+      "name": "Is Rejected",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [576, 112]
+    },
+    {
+      "parameters": {
+        "sendTo": "baranikasritamil@gmail.com",
+        "subject": "Food donation REJECTED (AI screening)",
+        "emailType": "text",
+        "message": "=Food donation REJECTED (AI screening) - a human should confirm.\n\nDonor: {{ $('Food Donation Form').item.json['Donor Name'] }}\nContact Person: {{ $('Food Donation Form').item.json['Contact Person'] }}\nEmail: {{ $('Food Donation Form').item.json['Email'] }}\nPhone: {{ $('Food Donation Form').item.json['Phone'] }}\nFood Category: {{ $('Food Donation Form').item.json['Food Category'] }}\nQuantity (kg): {{ $('Food Donation Form').item.json['Quantity (kg)'] }}\nPreparation Time: {{ $('Food Donation Form').item.json['Preparation Time'] }}\nExpiry Time: {{ $('Food Donation Form').item.json['Expiry Time'] }}\nStorage Method: {{ $('Food Donation Form').item.json['Storage Method'] }}\nPickup Address: {{ $('Food Donation Form').item.json['Pickup Address'] }}\nAI Safety Status: {{ $('Review Food Donation').item.json.output.food_safety_status }}\nMissing Information: {{ $('Review Food Donation').item.json.output.missing_information.join('; ') || 'None' }}\nSafety Concerns: {{ $('Review Food Donation').item.json.output.safety_concerns.join('; ') || 'None identified' }}\nSuggested NGO Category: {{ $('Review Food Donation').item.json.output.suggested_ngo_category }}\nDonation Summary: {{ $('Review Food Donation').item.json.output.donation_summary }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "94a237f7-133f-4788-95f4-1bb36efe6f86",
+      "name": "Notify Rejected",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [800, 16],
+      "webhookId": "6f360fea-6707-46bd-8f17-1e3440d86969",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dABRcOZgFex688fO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1p8KZJFbAo7N2aVdF5QhCGpOHL4mZmwY4AV_0GZh9BPI",
+          "mode": "list",
+          "cachedResultName": "Rejected_Donations",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1p8KZJFbAo7N2aVdF5QhCGpOHL4mZmwY4AV_0GZh9BPI/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1p8KZJFbAo7N2aVdF5QhCGpOHL4mZmwY4AV_0GZh9BPI/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": ["id"],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "threadId",
+              "displayName": "threadId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "labelIds",
+              "displayName": "labelIds",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "962745c8-1ef8-46da-bd39-f98c3d7eb1ad",
+      "name": "Log Rejected Donation",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1024, 16],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "27AJpb9RbOUbAYID",
+          "name": "Google Sheets account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "sendTo": "baranikasritamil@gmail.com",
+        "subject": "=Food donation awaiting human safety verification: {{ $('Food Donation Form').item.json['Food Category'] }} from {{ $('Food Donation Form').item.json['Donor Name'] }}",
+        "message": "=Food donation awaiting HUMAN safety verification\n\nDonor: {{ $('Food Donation Form').item.json['Donor Name'] }}\nContact Person: {{ $('Food Donation Form').item.json['Contact Person'] }}\nEmail: {{ $('Food Donation Form').item.json['Email'] }}\nPhone: {{ $('Food Donation Form').item.json['Phone'] }}\nFood Category: {{ $('Food Donation Form').item.json['Food Category'] }}\nQuantity (kg): {{ $('Food Donation Form').item.json['Quantity (kg)'] }}\nPreparation Time: {{ $('Food Donation Form').item.json['Preparation Time'] }}\nExpiry Time: {{ $('Food Donation Form').item.json['Expiry Time'] }}\nStorage Method: {{ $('Food Donation Form').item.json['Storage Method'] }}\nPickup Address: {{ $('Food Donation Form').item.json['Pickup Address'] }}\nAI Safety Status: {{ $('Review Food Donation').item.json.output.food_safety_status }}\nMissing Information: {{ $('Review Food Donation').item.json.output.missing_information.join('; ') || 'None' }}\nSafety Concerns: {{ $('Review Food Donation').item.json.output.safety_concerns.join('; ') || 'None identified' }}\nSuggested NGO Category: {{ $('Review Food Donation').item.json.output.suggested_ngo_category }}\nDonation Summary: {{ $('Review Food Donation').item.json.output.donation_summary }}\n\nApprove only after you have verified food safety.",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve donation"
+          }
+        },
+        "options": {}
+      },
+      "id": "e77f6ab7-05c2-49d9-aa3d-5d9e1a53bb52",
+      "name": "Human Safety Approval",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [800, 208],
+      "webhookId": "244653b5-3c55-4d1f-a130-d6c7497ec524",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dABRcOZgFex688fO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "baranikasritamil@gmail.com",
+        "subject": "=Food donation decision: {{ $json.data.approved ? 'APPROVED' : 'DECLINED' }}",
+        "emailType": "text",
+        "message": "={{ $json.data.approved ? 'Donation APPROVED by human reviewer. Proceed to contact a suitable NGO.' : 'Donation DECLINED by human reviewer. Do not proceed.' }}\n\nDonor: {{ $('Food Donation Form').item.json['Donor Name'] }}\nContact Person: {{ $('Food Donation Form').item.json['Contact Person'] }}\nEmail: {{ $('Food Donation Form').item.json['Email'] }}\nPhone: {{ $('Food Donation Form').item.json['Phone'] }}\nFood Category: {{ $('Food Donation Form').item.json['Food Category'] }}\nQuantity (kg): {{ $('Food Donation Form').item.json['Quantity (kg)'] }}\nPreparation Time: {{ $('Food Donation Form').item.json['Preparation Time'] }}\nExpiry Time: {{ $('Food Donation Form').item.json['Expiry Time'] }}\nStorage Method: {{ $('Food Donation Form').item.json['Storage Method'] }}\nPickup Address: {{ $('Food Donation Form').item.json['Pickup Address'] }}\nAI Safety Status: {{ $('Review Food Donation').item.json.output.food_safety_status }}\nMissing Information: {{ $('Review Food Donation').item.json.output.missing_information.join('; ') || 'None' }}\nSafety Concerns: {{ $('Review Food Donation').item.json.output.safety_concerns.join('; ') || 'None identified' }}\nSuggested NGO Category: {{ $('Review Food Donation').item.json.output.suggested_ngo_category }}\nDonation Summary: {{ $('Review Food Donation').item.json.output.donation_summary }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b48695df-7b0d-448b-acb7-892b4b1f7ed4",
+      "name": "Record Decision",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1024, 208],
+      "webhookId": "3e6296cd-1cc1-404a-8a74-e017631614fe",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "dABRcOZgFex688fO",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1Hx28-wfhSYNY3zVkAyQ4LUmqAXT5lSADm-3Nscjvo7M",
+          "mode": "list",
+          "cachedResultName": "Donation_Decisions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Hx28-wfhSYNY3zVkAyQ4LUmqAXT5lSADm-3Nscjvo7M/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Hx28-wfhSYNY3zVkAyQ4LUmqAXT5lSADm-3Nscjvo7M/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "pickup_address": "={{ $('Food Donation Form').item.json['Pickup Address'] }}",
+            "Donation_ID": "=DON-{{ $execution.id }}",
+            "Status": "={{ $('Human Safety Approval').item.json.data.approved ? 'Approved by human' : 'Declined by human' }}",
+            "donor_name": "={{ $('Food Donation Form').item.json['Donor Name'] }}",
+            "contact_person": "={{ $('Food Donation Form').item.json['Contact Person'] }}",
+            "email": "={{ $('Food Donation Form').item.json['Email'] }}",
+            "phone": "={{ $('Food Donation Form').item.json['Phone'] }}",
+            "food_category": "={{ $('Food Donation Form').item.json['Food Category'] }}",
+            "quantity_kg": "={{ $('Food Donation Form').item.json['Quantity (kg)'] }}",
+            "preparation_time": "={{ $('Food Donation Form').item.json['Preparation Time'] }}",
+            "expiry_time": "={{ $('Food Donation Form').item.json['Expiry Time'] }}",
+            "storage_method": "={{ $('Food Donation Form').item.json['Storage Method'] }}"
+          },
+          "schema": [
+            {
+              "id": "pickup_address",
+              "displayName": "pickup_address",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Donation_ID",
+              "displayName": "Donation_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "donor_name",
+              "displayName": "donor_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "contact_person",
+              "displayName": "contact_person",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "food_category",
+              "displayName": "food_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "quantity_kg",
+              "displayName": "quantity_kg",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "preparation_time",
+              "displayName": "preparation_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "expiry_time",
+              "displayName": "expiry_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "storage_method",
+              "displayName": "storage_method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7ade25c9-e33a-4211-b140-5fa230026206",
+      "name": "Log Donation Decision",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1248, 208],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "27AJpb9RbOUbAYID",
+          "name": "Google Sheets account 4"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Food Donation Form": {
+      "main": [
+        [
+          {
+            "node": "Review Food Donation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Food Donation": {
+      "main": [
+        [
+          {
+            "node": "Is Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Review Food Donation",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Review Food Donation",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Rejected": {
+      "main": [
+        [
+          {
+            "node": "Notify Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Human Safety Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Rejected": {
+      "main": [
+        [
+          {
+            "node": "Log Rejected Donation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Human Safety Approval": {
+      "main": [
+        [
+          {
+            "node": "Record Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Decision": {
+      "main": [
+        [
+          {
+            "node": "Log Donation Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dbd25641-a91f-4ca4-b0d5-561ff86774b7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d76d01799236e8fc8f92d7715bd7573ed7c009fded5d93493c589e8f40ca2969"
+  },
+  "nodeGroups": [],
+  "id": "HfR7dqOURuXmnWdP",
+  "tags": []
+}
